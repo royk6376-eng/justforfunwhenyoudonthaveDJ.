@@ -1,0 +1,41 @@
+{
+  "name": "syncbeat",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Open-source real-time multi-device synchronized audio player powered by Next.js, WebSockets, NTP-style clock sync, and the Web Audio API.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "concurrently -k -n \"web,ws\" -c \"cyan,magenta\" \"NEXT_PUBLIC_WS_URL=ws://localhost:3001/ws NEXT_PUBLIC_API_URL=http://localhost:3001 next dev -p 3000\" \"tsx watch server/index.ts\"",
+    "dev:web": "next dev -p 3000",
+    "dev:server": "tsx watch server/index.ts",
+    "build": "npm run build:web && npm run build:server",
+    "build:web": "next build",
+    "build:server": "tsc -p tsconfig.server.json",
+    "start": "node dist-server/server/unified.js",
+    "start:web": "next start -p 3000",
+    "start:server": "node dist-server/server/index.js",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json --noEmit",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "busboy": "^1.6.0",
+    "lucide-react": "^0.469.0",
+    "next": "^15.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/busboy": "^1.5.4",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/ws": "^8.5.13",
+    "autoprefixer": "^10.4.20",
+    "concurrently": "^9.1.0",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
