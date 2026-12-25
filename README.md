@@ -114,5 +114,5 @@ npm run dev
 
 ## Credits & License
 - **License:** [MIT License](./LICENSE)
-- **Conceptual Inspiration:** Concept inspired by [beatsync.gg](https://beatsync.gg/). All SyncBeat code, SVG logo, UI design, synthesized demo audio, and clock-sync implementation are **100% original**.
+- **Conceptual Inspiration:** Concept inspired by [Local Dj](https://krishnasproject.vercel.app/room/Q9MXTE)/). All SyncBeat code, SVG logo, UI design, synthesized demo audio, and clock-sync implementation are **100% original**.
 - **Open-Source Libraries Used:** Next.js (MIT), React (MIT), TypeScript (Apache-2.0), Tailwind CSS (MIT), `ws` (MIT), `busboy` (MIT), `lucide-react` (ISC).
