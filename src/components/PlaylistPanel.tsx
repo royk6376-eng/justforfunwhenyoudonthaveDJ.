@@ -10,6 +10,7 @@ interface PlaylistPanelProps {
   activeTrackId: string | null;
   isPlaying: boolean;
   canControl: boolean;
+  connected: boolean;
   uploading: boolean;
   uploadProgress: number;
   onSelectTrack: (trackId: string) => void;
@@ -23,6 +24,7 @@ export function PlaylistPanel({
   activeTrackId,
   isPlaying,
   canControl,
+  connected,
   uploading,
   uploadProgress,
   onSelectTrack,
@@ -34,6 +36,7 @@ export function PlaylistPanel({
   const [dragOver, setDragOver] = useState(false);
 
   const handleFiles = (files: FileList | null) => {
+    if (!connected) return;
     if (!files || files.length === 0) return;
     Array.from(files).forEach((file) => onUploadFile(file));
     if (inputRef.current) inputRef.current.value = '';
@@ -51,8 +54,8 @@ export function PlaylistPanel({
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          disabled={uploading}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 px-3 py-1.5 text-xs font-medium text-white shadow-lg shadow-cyan-500/20 hover:brightness-110 disabled:opacity-60 transition min-h-[36px]"
+          disabled={uploading || !connected}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 px-3 py-1.5 text-xs font-medium text-white shadow-lg shadow-cyan-500/20 hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed transition min-h-[36px]"
         >
           {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
           <span>{uploading ? `${uploadProgress}%` : 'Upload'}</span>
@@ -78,11 +81,16 @@ export function PlaylistPanel({
           setDragOver(false);
           handleFiles(e.dataTransfer.files);
         }}
-        onClick={() => inputRef.current?.click()}
-        className={`rounded-xl border border-dashed px-3 py-3 text-center cursor-pointer transition ${
-          dragOver
-            ? 'border-cyan-400 bg-cyan-500/10 text-cyan-200'
-            : 'border-white/15 bg-obsidian-950/40 text-slate-400 hover:border-cyan-500/40 hover:text-slate-300'
+        onClick={() => {
+          if (connected) inputRef.current?.click();
+        }}
+        aria-disabled={!connected}
+        className={`rounded-xl border border-dashed px-3 py-3 text-center transition ${
+          !connected
+            ? 'border-white/10 bg-obsidian-950/30 text-slate-500 cursor-not-allowed opacity-60'
+            : dragOver
+              ? 'border-cyan-400 bg-cyan-500/10 text-cyan-200 cursor-pointer'
+              : 'border-white/15 bg-obsidian-950/40 text-slate-400 hover:border-cyan-500/40 hover:text-slate-300 cursor-pointer'
         }`}
       >
         <p className="text-xs font-medium">Drop MP3, WAV, OGG, M4A, or FLAC here</p>
@@ -101,16 +109,18 @@ export function PlaylistPanel({
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
+          disabled={!connected}
           onClick={() => onAddDemoTrack('pulse')}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-cyan-500/25 bg-cyan-500/10 px-2.5 py-2 text-[11px] font-medium text-cyan-200 hover:bg-cyan-500/20 transition"
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-cyan-500/25 bg-cyan-500/10 px-2.5 py-2 text-[11px] font-medium text-cyan-200 hover:bg-cyan-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition"
         >
           <Sparkles className="h-3.5 w-3.5" />
           Demo: Neon Pulse
         </button>
         <button
           type="button"
+          disabled={!connected}
           onClick={() => onAddDemoTrack('aurora')}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-indigo-500/25 bg-indigo-500/10 px-2.5 py-2 text-[11px] font-medium text-indigo-200 hover:bg-indigo-500/20 transition"
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-indigo-500/25 bg-indigo-500/10 px-2.5 py-2 text-[11px] font-medium text-indigo-200 hover:bg-indigo-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition"
         >
           <Sparkles className="h-3.5 w-3.5" />
           Demo: Aurora Drift
@@ -132,9 +142,9 @@ export function PlaylistPanel({
             >
               <button
                 type="button"
-                disabled={!canControl}
+                disabled={!canControl || !connected}
                 onClick={() => onSelectTrack(track.id)}
-                className="flex flex-1 items-center gap-2.5 min-w-0 text-left disabled:cursor-default"
+                className="flex flex-1 items-center gap-2.5 min-w-0 text-left disabled:cursor-default disabled:opacity-50"
               >
                 <div
                   className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
@@ -169,9 +179,10 @@ export function PlaylistPanel({
               {canControl && (
                 <button
                   type="button"
+                  disabled={!connected}
                   onClick={() => onRemoveTrack(track.id)}
                   aria-label={`Remove ${track.title}`}
-                  className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                  className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 disabled:opacity-30 disabled:cursor-not-allowed transition"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

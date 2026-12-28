@@ -8,6 +8,7 @@ interface DeviceListProps {
   youId: string;
   isHost: boolean;
   hostOnlyControl: boolean;
+  connected?: boolean;
   onToggleHostOnly: (enabled: boolean) => void;
 }
 
@@ -55,6 +56,7 @@ export function DeviceList({
   youId,
   isHost,
   hostOnlyControl,
+  connected = true,
   onToggleHostOnly,
 }: DeviceListProps) {
   return (
@@ -80,8 +82,9 @@ export function DeviceList({
           <input
             type="checkbox"
             checked={hostOnlyControl}
+            disabled={!connected}
             onChange={(e) => onToggleHostOnly(e.target.checked)}
-            className="h-4 w-4 rounded accent-cyan-500 cursor-pointer"
+            className="h-4 w-4 rounded accent-cyan-500 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           />
         </label>
       )}

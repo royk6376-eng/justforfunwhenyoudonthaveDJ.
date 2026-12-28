@@ -10,6 +10,7 @@ import {
   type ServerMessage,
 } from '../shared/protocol';
 import { SCHEDULE_DELAY_MS, roomStore, type ConnectedClient, type Room } from './roomStore';
+import { runtimeStats } from './runtimeStats';
 
 interface SocketSession {
   roomCode: string | null;
@@ -68,10 +69,17 @@ export function attachWebSocketServer(server: HttpServer, wsPath = '/ws'): {
   wss.on('close', () => clearInterval(heartbeat));
 
   wss.on('connection', (ws) => {
+    runtimeStats.wsConnections += 1;
     const tagged = ws as WebSocket & { isAlive?: boolean };
     tagged.isAlive = true;
     tagged.on('pong', () => {
       tagged.isAlive = true;
+    });
+    ws.on('error', () => {
+      // Individual socket errors must not crash the shared server process.
+    });
+    ws.on('close', () => {
+      runtimeStats.wsConnections = Math.max(0, runtimeStats.wsConnections - 1);
     });
 
     const session: SocketSession = {

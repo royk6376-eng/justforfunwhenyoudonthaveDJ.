@@ -45,6 +45,8 @@ export class ClockSyncEstimator {
   private offsetMs = 0;
   private rttMs: number | null = null;
 
+  constructor(private readonly now: () => number = localNowMs) {}
+
   reset(): void {
     this.samples = [];
     this.offsetMs = 0;
@@ -52,7 +54,7 @@ export class ClockSyncEstimator {
   }
 
   recordPong(clientTime: number, serverReceiveTime: number, serverTransmitTime: number): ClockSyncSnapshot {
-    const t3 = localNowMs();
+    const t3 = this.now();
     const serverProcessing = Math.max(0, serverTransmitTime - serverReceiveTime);
     const rttMs = Math.max(0, t3 - clientTime - serverProcessing);
     const offsetMs = (serverReceiveTime - clientTime + (serverTransmitTime - t3)) / 2;
@@ -95,7 +97,7 @@ export class ClockSyncEstimator {
   }
 
   getEstimatedServerNow(): number {
-    return localNowMs() + this.offsetMs;
+    return this.now() + this.offsetMs;
   }
 
   getSnapshot(): ClockSyncSnapshot {

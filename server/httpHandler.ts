@@ -17,6 +17,7 @@ import {
   UPLOAD_DIR,
   roomStore,
 } from './roomStore';
+import { SERVER_VERSION, runtimeStats } from './runtimeStats';
 
 const ALLOWED_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.aac', '.flac', '.webm', '.opus']);
 const MIME_BY_EXT: Record<string, string> = {
@@ -88,12 +89,15 @@ export function handleApiRequest(
   // Health check endpoint (used by Render / Railway / uptime monitors)
   if (pathname === '/health' && req.method === 'GET') {
     const stats = roomStore.getActiveStats();
+    res.setHeader('Cache-Control', 'no-store');
     sendJson(res, 200, {
       status: 'ok',
       service: 'syncbeat-server',
+      version: SERVER_VERSION,
       uptimeSec: Math.round(process.uptime()),
       rooms: stats.roomCount,
       devices: stats.deviceCount,
+      wsClients: runtimeStats.wsConnections,
       timestamp: Date.now(),
     });
     return true;

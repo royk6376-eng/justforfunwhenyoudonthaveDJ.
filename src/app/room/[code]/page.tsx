@@ -60,6 +60,7 @@ function RoomExperience({ roomCode }: { roomCode: string }) {
   const [mobileTab, setMobileTab] = useState<MobileTab>('player');
 
   const isPlaying = room.playback.status === 'playing';
+  const connected = room.connectionState === 'connected';
 
   const copyText = async (text: string, kind: 'code' | 'link') => {
     try {
@@ -141,7 +142,10 @@ function RoomExperience({ roomCode }: { roomCode: string }) {
               connectionState={room.connectionState}
               syncStats={room.syncStats}
               driftMs={room.driftMs}
+              reconnectAttempt={room.reconnectAttempt}
+              maxReconnectAttempts={room.maxReconnectAttempts}
               onResync={room.forceResyncClock}
+              onRetry={room.retryConnection}
             />
           </div>
         </div>
@@ -175,7 +179,46 @@ function RoomExperience({ roomCode }: { roomCode: string }) {
           </div>
         )}
 
-        {room.errorMsg && (
+        {room.connectionState === 'reconnecting' && (
+          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap">
+            <p className="text-xs text-amber-100">
+              Reconnecting to the sync server… retry{' '}
+              <span className="font-mono">
+                {room.reconnectAttempt}/{room.maxReconnectAttempts}
+              </span>
+              . Playback controls unlock automatically once the room reconnects.
+            </p>
+            <button
+              type="button"
+              onClick={room.retryConnection}
+              className="min-h-[34px] rounded-xl border border-amber-400/40 bg-amber-400/15 px-3 py-1.5 text-xs font-semibold text-amber-100 hover:bg-amber-400/25 transition active:scale-95"
+            >
+              Retry now
+            </button>
+          </div>
+        )}
+
+        {room.connectionState === 'error' && (
+          <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <p className="text-xs sm:text-sm font-semibold text-rose-100">
+                Sync server unreachable — you are offline
+              </p>
+              <p className="text-[11px] text-rose-200/80 mt-0.5">
+                {room.errorMsg || 'Automatic retries stopped. Check your connection, then tap Retry.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={room.retryConnection}
+              className="min-h-[36px] rounded-xl bg-rose-400 px-4 py-1.5 text-xs font-semibold text-obsidian-950 hover:bg-rose-300 transition active:scale-95"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {room.errorMsg && room.connectionState !== 'error' && (
           <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
             {room.errorMsg}
           </div>
@@ -230,6 +273,7 @@ function RoomExperience({ roomCode }: { roomCode: string }) {
               youId={room.youId}
               isHost={room.isHost}
               hostOnlyControl={room.hostOnlyControl}
+              connected={connected}
               onToggleHostOnly={room.toggleHostOnly}
             />
           </section>
@@ -240,7 +284,13 @@ function RoomExperience({ roomCode }: { roomCode: string }) {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-[11px] uppercase tracking-widest text-cyan-400 font-semibold">
-                    {isPlaying ? 'Now Playing · Synced' : room.activeTrack ? 'Paused' : 'Standby'}
+                    {isPlaying && connected
+                      ? 'Now Playing · Synced'
+                      : isPlaying
+                        ? 'Now Playing · Reconnecting'
+                        : room.activeTrack
+                          ? 'Paused'
+                          : 'Standby'}
                   </p>
                   <h1 className="text-lg sm:text-xl font-bold text-white truncate mt-0.5">
                     {room.activeTrack ? room.activeTrack.title : 'Waiting for a track'}
@@ -256,8 +306,9 @@ function RoomExperience({ roomCode }: { roomCode: string }) {
                 {room.tracks.length === 0 && (
                   <button
                     type="button"
+                    disabled={!connected}
                     onClick={() => void room.addDemoTrack('pulse')}
-                    className="shrink-0 rounded-xl border border-cyan-500/30 bg-cyan-500/15 px-3 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-500/25 transition"
+                    className="shrink-0 rounded-xl border border-cyan-500/30 bg-cyan-500/15 px-3 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-40 disabled:cursor-not-allowed transition"
                   >
                     Try Demo
                   </button>
@@ -310,6 +361,7 @@ function RoomExperience({ roomCode }: { roomCode: string }) {
                 activeTrack={room.activeTrack}
                 playback={room.playback}
                 canControl={room.canControl}
+                disabled={!connected}
                 volume={room.volume}
                 muted={room.muted}
                 calibrationMs={room.calibrationMs}
@@ -333,6 +385,7 @@ function RoomExperience({ roomCode }: { roomCode: string }) {
               activeTrackId={room.playback.trackId}
               isPlaying={isPlaying}
               canControl={room.canControl}
+              connected={connected}
               uploading={room.uploading}
               uploadProgress={room.uploadProgress}
               onSelectTrack={(id) => void room.selectTrack(id, true)}
@@ -350,6 +403,7 @@ function RoomExperience({ roomCode }: { roomCode: string }) {
           activeTrack={room.activeTrack}
           playback={room.playback}
           canControl={room.canControl}
+          disabled={!connected}
           volume={room.volume}
           muted={room.muted}
           calibrationMs={room.calibrationMs}

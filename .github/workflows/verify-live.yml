@@ -1,0 +1,31 @@
+name: Production health & keep-alive
+
+# Runs every 10 minutes so the free Render backend does not sleep for 15+
+# minutes, and verifies the deployed frontend/backend/WebSocket end to end.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-live
+  cancel-in-progress: true
+
+jobs:
+  verify-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify production health, frontend bundle and WebSocket sync
+        run: node scripts/verify-live.mjs

@@ -60,6 +60,23 @@ npm run start:server   # WebSocket + Audio server on $PORT (default 3001)
 npm run start:web      # Next.js frontend on port 3000
 ```
 
+### Connection resilience (v1.1+)
+- WebSocket reconnects use exponential backoff with bounded jitter (max 8 automatic retries), a 12s handshake timeout, and then a clear **Offline · Retry** state instead of an endless "Reconnecting" badge.
+- Clock re-sync is debounced/deduplicated, and play/seek/demo/upload controls are disabled while disconnected so taps cannot stack toasts.
+- When the page is served from `*.vercel.app` without a valid `NEXT_PUBLIC_WS_URL`, it automatically targets the Render backend (`https://krishnasproject.onrender.com` / `wss://.../ws`) because Vercel cannot host WebSocket upgrades. `ws://` is upgraded to `wss://` on HTTPS pages.
+- The Web Audio autoplay gate ("Tap to Sync Audio") is preserved; audio resumes automatically after the gesture + reconnect.
+
+### Tests & verification
+```bash
+npm run typecheck     # web + server TypeScript
+npm test              # unit tests + real WebSocket server integration tests
+npm run build         # Next.js + server build
+npm run verify:live   # checks production /health, frontend bundle and WS join/PING
+```
+GitHub Actions:
+- `.github/workflows/ci.yml` runs typecheck, tests and build on every push.
+- `.github/workflows/verify-live.yml` runs every 10 minutes as a production smoke test and keeps the free Render instance awake.
+
 ### Free Deployment Guide
 #### Option A — Single Free Service on Render (Simplest)
 1. Push this repo to GitHub.
@@ -77,9 +94,10 @@ npm run start:web      # Next.js frontend on port 3000
    - Copy the Render service URL (e.g., `https://syncbeat-ws.onrender.com`).
 2. **Frontend (Vercel):**
    - Import the repo into [Vercel](https://vercel.com/).
-   - Set environment variables:
-     - `NEXT_PUBLIC_WS_URL=wss://syncbeat-ws.onrender.com/ws`
-     - `NEXT_PUBLIC_API_URL=https://syncbeat-ws.onrender.com`
+   - Set environment variables (must point to the Render URL, NOT the Vercel URL — Vercel cannot upgrade WebSockets):
+     - `NEXT_PUBLIC_WS_URL=wss://krishnasproject.onrender.com/ws` (or your own Render service)
+     - `NEXT_PUBLIC_API_URL=https://krishnasproject.onrender.com`
+   - If left unset on `*.vercel.app`, the app now falls back to `https://krishnasproject.onrender.com` automatically; any misconfigured `*.vercel.app` WS/API URL is ignored.
    - Deploy!
 
 > **Note:** On free-tier Render services, local disk storage in `./tmp/uploads` is ephemeral and the service sleeps after inactivity. Uploaded tracks are automatically cleaned when rooms expire.

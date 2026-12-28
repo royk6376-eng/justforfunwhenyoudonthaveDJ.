@@ -17,6 +17,7 @@ interface PlayerBarProps {
   activeTrack: Track | null;
   playback: PlaybackState;
   canControl: boolean;
+  disabled?: boolean;
   volume: number;
   muted: boolean;
   calibrationMs: number;
@@ -35,6 +36,7 @@ export function PlayerBar({
   activeTrack,
   playback,
   canControl,
+  disabled = false,
   volume,
   muted,
   calibrationMs,
@@ -81,7 +83,7 @@ export function PlayerBar({
           max={maxSeek}
           step={0.1}
           value={Math.min(effectivePos, maxSeek)}
-          disabled={!activeTrack || !canControl}
+          disabled={!activeTrack || !canControl || disabled}
           aria-label="Seek audio position"
           onPointerDown={() => {
             setIsDragging(true);
@@ -134,7 +136,7 @@ export function PlayerBar({
         <div className="flex items-center justify-center gap-2.5 order-2">
           <button
             type="button"
-            disabled={!canControl || !activeTrack}
+            disabled={!canControl || !activeTrack || disabled}
             onClick={onPrev}
             aria-label="Previous track"
             className="h-10 w-10 rounded-full flex items-center justify-center text-slate-300 bg-white/[0.05] hover:bg-white/[0.1] disabled:opacity-35 transition"
@@ -144,7 +146,7 @@ export function PlayerBar({
 
           <button
             type="button"
-            disabled={!canControl}
+            disabled={!canControl || disabled}
             onClick={isPlaying ? onPause : onPlay}
             aria-label={isPlaying ? 'Pause all devices' : 'Play on all devices'}
             className="h-12 w-12 rounded-full flex items-center justify-center text-white bg-gradient-to-br from-cyan-400 via-indigo-500 to-violet-500 shadow-lg shadow-cyan-500/30 hover:brightness-110 active:scale-95 disabled:opacity-40 transition"
@@ -154,7 +156,7 @@ export function PlayerBar({
 
           <button
             type="button"
-            disabled={!canControl || !activeTrack}
+            disabled={!canControl || !activeTrack || disabled}
             onClick={onNext}
             aria-label="Next track"
             className="h-10 w-10 rounded-full flex items-center justify-center text-slate-300 bg-white/[0.05] hover:bg-white/[0.1] disabled:opacity-35 transition"
