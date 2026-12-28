@@ -98,7 +98,10 @@ GitHub Actions:
      - `NEXT_PUBLIC_WS_URL=wss://krishnasproject.onrender.com/ws` (or your own Render service)
      - `NEXT_PUBLIC_API_URL=https://krishnasproject.onrender.com`
    - If left unset on `*.vercel.app`, the app now falls back to `https://krishnasproject.onrender.com` automatically; any misconfigured `*.vercel.app` WS/API URL is ignored.
+   - Make sure Vercel's **Production Branch** setting matches the branch you push to. In this repo the GitHub default branch is `Krishna` while the Vercel project deploys production from `main`, so keep both branches in sync (pushes to `Krishna` alone only create Preview deployments).
    - Deploy!
+
+> **Live deployment:** unified app `https://krishnasproject.onrender.com` (Next.js + `/ws` + `/health`) and split frontend `https://krishnasproject.vercel.app` (auto-targets the Render backend). Run `npm run verify:live` to check `/health`, the deployed bundle and a real WebSocket join/ping round trip.
 
 > **Note:** On free-tier Render services, local disk storage in `./tmp/uploads` is ephemeral and the service sleeps after inactivity. Uploaded tracks are automatically cleaned when rooms expire.
 
