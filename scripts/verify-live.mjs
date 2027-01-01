@@ -138,7 +138,7 @@ async function main() {
   const homeRes = await fetchWithRetry(`${FRONTEND_URL}/`, {}, { attempts: 2, timeoutMs: 30000, delayMs: 2000 });
   if (homeRes.status !== 200) throw new Error(`Frontend / returned HTTP ${homeRes.status}`);
   const homeHtml = await homeRes.text();
-  if (!/SyncBeat/i.test(homeHtml)) throw new Error('Frontend HTML does not look like SyncBeat');
+  if (!/Beatsync|SyncBeat/i.test(homeHtml)) throw new Error('Frontend HTML does not look like Beatsync');
   log(true, `Frontend reachable: ${FRONTEND_URL}`);
 
   const roomRes = await fetchWithRetry(`${FRONTEND_URL}/room/QAPROBE1`, {}, { attempts: 2, timeoutMs: 30000, delayMs: 2000 });
@@ -170,7 +170,7 @@ async function main() {
   }
   log(true, `WebSocket JOIN + PING/PONG OK via ${WS_URL} (RTT ${probe.rttMs}ms, room ${probe.roomCode})`);
 
-  console.log('SyncBeat production verification passed.');
+  console.log('SyncBeat / Beatsync production verification passed.');
 }
 
 main().catch((err) => {
