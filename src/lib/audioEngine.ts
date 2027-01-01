@@ -96,6 +96,14 @@ export class SyncAudioEngine {
     return this.ctx ? this.ctx.state : 'uninitialized';
   }
 
+  /** Estimated audio output latency in milliseconds (0 when unknown). */
+  getOutputLatencyMs(): number {
+    if (!this.ctx) return 0;
+    const ctxWithLatency = this.ctx as AudioContext & { outputLatency?: number };
+    const latency = ctxWithLatency.outputLatency ?? (this.ctx as AudioContext & { baseLatency?: number }).baseLatency ?? 0;
+    return Number.isFinite(latency) ? latency * 1000 : 0;
+  }
+
   async unlock(): Promise<boolean> {
     const ctx = this.ensureContext();
     if (!ctx) return false;

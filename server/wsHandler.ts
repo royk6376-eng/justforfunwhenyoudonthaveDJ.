@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import WebSocket, { WebSocketServer } from 'ws';
 import {
   ROOM_CODE_REGEX,
+  sanitizeChatText,
   sanitizeRoomCode,
   sanitizeUsername,
   type ClientMessage,
@@ -218,6 +219,14 @@ export function attachWebSocketServer(server: HttpServer, wsPath = '/ws'): {
           break;
         }
 
+        case 'CHAT_SEND': {
+          const text = sanitizeChatText(msg.text);
+          if (!text) return;
+          const message = roomStore.addChatMessage(room, client, text);
+          broadcast(room.code, { type: 'CHAT_MESSAGE', message });
+          break;
+        }
+
         case 'SET_USERNAME': {
           const nextName = sanitizeUsername(msg.username || '');
           if (nextName === client.username) return;
@@ -227,6 +236,13 @@ export function attachWebSocketServer(server: HttpServer, wsPath = '/ws'): {
             devices: roomStore.serializeDevices(room),
             hostId: room.hostId,
           });
+          break;
+        }
+
+        case 'SET_SHUFFLE': {
+          if (!checkControlPermission(room, client)) return;
+          room.shuffled = Boolean(msg.enabled);
+          broadcast(room.code, { type: 'SHUFFLE_UPDATED', shuffled: room.shuffled });
           break;
         }
 
@@ -389,7 +405,12 @@ export function attachWebSocketServer(server: HttpServer, wsPath = '/ws'): {
           if (room.tracks.length === 0) return;
           const currentIdx = room.tracks.findIndex((t) => t.id === room.playback.trackId);
           const delta = msg.type === 'NEXT_TRACK' ? 1 : -1;
-          const nextIdx = currentIdx === -1 ? 0 : (currentIdx + delta + room.tracks.length) % room.tracks.length;
+          let nextIdx = currentIdx === -1 ? 0 : (currentIdx + delta + room.tracks.length) % room.tracks.length;
+          if (msg.type === 'NEXT_TRACK' && room.shuffled && room.tracks.length > 1) {
+            // Shuffle: jump to a random different track
+            const offset = 1 + Math.floor(Math.random() * (room.tracks.length - 1));
+            nextIdx = (Math.max(0, currentIdx) + offset) % room.tracks.length;
+          }
           const nextTrack = room.tracks[nextIdx];
           const now = Date.now();
           const shouldPlay = room.playback.status === 'playing';

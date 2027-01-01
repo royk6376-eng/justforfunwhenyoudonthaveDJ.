@@ -1,161 +1,334 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, AudioWaveform, Clock, Radio, Users, Sparkles } from 'lucide-react';
-import { ROOM_CODE_REGEX, sanitizeRoomCode } from '@shared/protocol';
-import { SyncBeatLogo } from '@/components/SyncBeatLogo';
-import { generateRoomCode } from '@/lib/username';
+import { ChevronRight, PlusCircle, Users2 } from 'lucide-react';
+import type { DiscoverRoom } from '@shared/protocol';
+import { DiscordIcon, GithubIcon } from '@/components/icons/SocialIcons';
+import { OtpInput } from '@/components/join/OtpInput';
+import { SOCIAL_LINKS } from '@/constants';
+import { fetchActiveRooms, fetchDiscoverRooms } from '@/lib/discover';
+import {
+  generateRandomUsername,
+  getOrCreateClientIdentity,
+  persistUsername,
+} from '@/lib/username';
+
+const ROOM_CODE_LENGTH = 6;
 
 export default function HomePage() {
   const router = useRouter();
-  const [joinCode, setJoinCode] = useState('');
+  const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [isJoining, setIsJoining] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
+  const [username, setUsername] = useState('');
+  const [numActiveUsers, setNumActiveUsers] = useState(0);
+  const [discoverRooms, setDiscoverRooms] = useState<DiscoverRoom[]>([]);
+
+  const submitTimer = useRef<number | null>(null);
+  const mountedRef = useRef(true);
+  const codeRef = useRef(code);
+  codeRef.current = code;
+
+  // Beatsync-style generated username, persisted per tab in sessionStorage.
+  useEffect(() => {
+    const identity = getOrCreateClientIdentity();
+    setUsername(identity.username);
+    return () => {
+      mountedRef.current = false;
+      if (submitTimer.current !== null) window.clearTimeout(submitTimer.current);
+    };
+  }, []);
+
+  // Poll the number of listeners currently connected (every 300ms, like Beatsync).
+  useEffect(() => {
+    let cancelled = false;
+    const poll = async () => {
+      const count = await fetchActiveRooms();
+      if (!cancelled && count !== null) setNumActiveUsers(count);
+    };
+    void poll();
+    const id = window.setInterval(poll, 300);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, []);
+
+  // Poll rooms playing right now (every 5s, like Beatsync).
+  useEffect(() => {
+    let cancelled = false;
+    const poll = async () => {
+      const rooms = await fetchDiscoverRooms();
+      if (!cancelled && rooms !== null) setDiscoverRooms(rooms);
+    };
+    void poll();
+    const id = window.setInterval(poll, 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, []);
+
+  const submit = useCallback(
+    (value: string) => {
+      if (!mountedRef.current) return;
+      if (value.length === 0) {
+        setError('Room code is required');
+        return;
+      }
+      if (!/^\d{6}$/.test(value)) {
+        setError('Invalid room code. Please enter 6 digits.');
+        return;
+      }
+      setError(null);
+      setIsJoining(true);
+      router.push(`/room/${value}`);
+    },
+    [router]
+  );
+
+  const handleCodeChange = useCallback(
+    (next: string) => {
+      if (submitTimer.current !== null) {
+        window.clearTimeout(submitTimer.current);
+        submitTimer.current = null;
+      }
+      setCode(next);
+      if (error) setError(null);
+      if (next.length === ROOM_CODE_LENGTH) {
+        // Small delay so the final slot paints before navigating.
+        submitTimer.current = window.setTimeout(() => submit(next), 100);
+      }
+    },
+    [error, submit]
+  );
+
+  const handleFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitTimer.current !== null) {
+      window.clearTimeout(submitTimer.current);
+      submitTimer.current = null;
+    }
+    submit(codeRef.current);
+  };
 
   const handleCreateRoom = () => {
-    const code = generateRoomCode();
-    router.push(`/room/${code}`);
+    if (isCreating || isJoining) return;
+    setIsCreating(true);
+    let code6 = '';
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      code6 = String(100000 + (buf[0] % 900000));
+    } else {
+      code6 = String(Math.floor(100000 + Math.random() * 900000));
+    }
+    router.push(`/room/${code6}`);
   };
 
-  const handleJoinRoom = (e: FormEvent) => {
-    e.preventDefault();
-    const cleaned = sanitizeRoomCode(joinCode);
-    if (!ROOM_CODE_REGEX.test(cleaned)) {
-      setError('Enter a valid room code (4–10 letters or numbers).');
-      return;
-    }
-    setError(null);
-    router.push(`/room/${cleaned}`);
+  const handleRegenerateName = () => {
+    if (isJoining || isCreating) return;
+    const next = generateRandomUsername(username);
+    setUsername(next);
+    persistUsername(next);
   };
+
+  const handleJoinRoom = (roomId: string) => {
+    router.push(`/room/${roomId}`);
+  };
+
+  const activeLabel = useMemo(
+    () => `${numActiveUsers} ${numActiveUsers === 1 ? 'person' : 'people'} listening now`,
+    [numActiveUsers]
+  );
 
   return (
-    <main className="min-h-screen flex flex-col justify-between px-4 py-6 sm:px-8 sm:py-8">
-      {/* Top Navbar */}
-      <header className="w-full max-w-5xl mx-auto flex items-center justify-between">
-        <SyncBeatLogo size={38} showWordmark isPlaying />
-        <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-slate-300">
-          <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span>No login required</span>
-        </div>
-      </header>
+    <main className="bs-fade-in min-h-dvh w-full overflow-x-clip">
+      <div className="mx-auto mt-24 w-full max-w-[28rem] px-2.5 lg:mt-28 lg:px-1">
+        <div className="bs-card-in mx-auto flex flex-col items-center justify-center rounded-lg border border-neutral-800 bg-neutral-900 p-6 shadow-xl">
+          {numActiveUsers > 0 ? (
+            <div className="bs-slide-down mb-3 flex items-center gap-1.5" style={{ animationDelay: '0.1s' }}>
+              <div className="relative flex items-center justify-center">
+                <div className="size-2 rounded-full bg-green-500" />
+                <div className="absolute size-2.5 animate-ping rounded-full bg-green-500/30" />
+              </div>
+              <span className="ml-0.5 text-xs text-neutral-500">{activeLabel}</span>
+            </div>
+          ) : null}
 
-      {/* Hero + Action Card */}
-      <section className="w-full max-w-4xl mx-auto my-auto py-12 sm:py-16 flex flex-col items-center text-center gap-8">
-        <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-3.5 py-1 text-xs font-medium text-cyan-200">
-          <Sparkles className="h-3.5 w-3.5" />
-          <span>NTP-Style Clock Sync · Web Audio API</span>
-        </div>
-
-        <div className="space-y-4 max-w-2xl">
-          <h1 className="text-4xl sm:text-6xl font-bold tracking-tight text-white leading-[1.08]">
-            Turn every device into{' '}
-            <span className="bg-gradient-to-r from-cyan-400 via-indigo-400 to-violet-400 bg-clip-text text-transparent">
-              one synced speaker
-            </span>
-          </h1>
-          <p className="text-base sm:text-lg text-slate-400 leading-relaxed max-w-xl mx-auto">
-            Create a room, share a 6-character code, and play audio across phones, tablets, and
-            computers simultaneously with millisecond-accurate timing.
-          </p>
-        </div>
-
-        {/* Create / Join Card */}
-        <div className="w-full max-w-md glass-panel rounded-3xl p-5 sm:p-6 flex flex-col gap-4">
-          <button
-            type="button"
-            onClick={handleCreateRoom}
-            className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-500 via-indigo-500 to-violet-500 px-5 py-3 text-sm sm:text-base font-semibold text-white shadow-xl shadow-cyan-500/25 hover:brightness-110 active:scale-[0.99] transition"
+          <h2
+            className="bs-slide-down mb-1 text-base font-medium tracking-tight text-white"
+            style={{ animationDelay: '0.13s' }}
           >
-            <Radio className="h-4 w-4" />
-            <span>Create New Room</span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
+            Join a Beatsync Room
+          </h2>
 
-          <div className="flex items-center gap-3">
-            <div className="h-px flex-1 bg-white/10" />
-            <span className="text-[11px] uppercase tracking-widest text-slate-500 font-medium">
-              or join with code
-            </span>
-            <div className="h-px flex-1 bg-white/10" />
-          </div>
+          <p className="bs-fade-in mb-5 text-center text-xs text-neutral-400" style={{ animationDelay: '0.15s' }}>
+            Enter a room code to join or create a new room
+          </p>
 
-          <form onSubmit={handleJoinRoom} className="flex flex-col gap-2.5">
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={joinCode}
-                onChange={(e) => {
-                  setJoinCode(sanitizeRoomCode(e.target.value));
-                  if (error) setError(null);
+          <form onSubmit={handleFormSubmit} className="w-full">
+            <div className="bs-rise-in flex justify-center" style={{ animationDelay: '0.2s' }}>
+              <OtpInput
+                value={code}
+                onChange={handleCodeChange}
+                onComplete={(value) => {
+                  // onComplete is also handled via handleCodeChange's 6-digit timer.
+                  if (submitTimer.current === null) {
+                    submitTimer.current = window.setTimeout(() => submit(value), 100);
+                  }
                 }}
-                placeholder="e.g. K9X4M2"
-                maxLength={10}
-                autoComplete="off"
-                autoCapitalize="characters"
-                aria-label="Room code"
-                className="flex-1 min-h-[46px] rounded-xl bg-obsidian-950/80 border border-white/10 px-4 text-center font-mono text-base tracking-[0.18em] text-white placeholder:text-slate-600 placeholder:tracking-normal focus:outline-none focus:border-cyan-400/60 focus:ring-2 focus:ring-cyan-500/20 transition"
+                maxLength={ROOM_CODE_LENGTH}
+                autoFocus
+                disabled={isJoining}
               />
+            </div>
+            {error ? (
+              <p className="bs-error-in mt-1 text-center text-xs text-red-500" role="alert">
+                {error}
+              </p>
+            ) : null}
+
+            <div
+              className="bs-rise-in mt-5 flex items-center justify-center"
+              style={{ animationDelay: '0.25s' }}
+            >
+              <div className="text-sm text-neutral-400">
+                You&apos;ll join as{' '}
+                <span
+                  key={username}
+                  className="bs-blur-in inline-block font-medium text-primary"
+                >
+                  {username || '\u00A0'}
+                </span>
+              </div>
               <button
-                type="submit"
-                className="min-h-[46px] rounded-xl border border-white/15 bg-white/[0.06] px-5 text-sm font-semibold text-white hover:bg-white/[0.12] active:scale-[0.98] transition"
+                type="button"
+                onClick={handleRegenerateName}
+                disabled={isJoining || isCreating}
+                className="-mr-2 ml-2 inline-flex h-6 items-center justify-center gap-2 whitespace-nowrap rounded-md px-2 text-xs text-neutral-500 transition-[color] hover:text-neutral-300 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-neutral-700 disabled:pointer-events-none disabled:opacity-50"
               >
-                Join
+                Regenerate
               </button>
             </div>
-            {error && <p className="text-xs text-rose-400 text-left px-1">{error}</p>}
+
+            <div className="mt-5 flex flex-col gap-3">
+              <button
+                type="button"
+                onClick={handleCreateRoom}
+                disabled={isJoining || isCreating}
+                className="bs-create-btn flex w-full cursor-pointer items-center justify-center rounded-full bg-primary px-5 py-2 text-sm font-medium tracking-wide text-primary-foreground hover:shadow-lg hover:shadow-zinc-50/50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-neutral-600 disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                <PlusCircle size={16} className="mr-2" />
+                <span>{isCreating ? 'Creating...' : 'Create new room'}</span>
+              </button>
+            </div>
           </form>
-        </div>
 
-        {/* Feature Highlights */}
-        <div className="w-full max-w-3xl grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
-          <div className="glass-card rounded-2xl p-4 text-left flex flex-col gap-1.5">
-            <div className="h-9 w-9 rounded-xl bg-cyan-500/15 text-cyan-300 flex items-center justify-center mb-1">
-              <Clock className="h-4 w-4" />
-            </div>
-            <h2 className="text-sm font-semibold text-white">NTP-Style Clock Sync</h2>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Lowest-RTT ping bursts continuously measure clock offset and smooth network jitter.
-            </p>
-          </div>
-
-          <div className="glass-card rounded-2xl p-4 text-left flex flex-col gap-1.5">
-            <div className="h-9 w-9 rounded-xl bg-indigo-500/15 text-indigo-300 flex items-center justify-center mb-1">
-              <AudioWaveform className="h-4 w-4" />
-            </div>
-            <h2 className="text-sm font-semibold text-white">Web Audio Precision</h2>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Future-scheduled playback with automatic drift correction and Bluetooth offset tuning.
-            </p>
-          </div>
-
-          <div className="glass-card rounded-2xl p-4 text-left flex flex-col gap-1.5">
-            <div className="h-9 w-9 rounded-xl bg-violet-500/15 text-violet-300 flex items-center justify-center mb-1">
-              <Users className="h-4 w-4" />
-            </div>
-            <h2 className="text-sm font-semibold text-white">Instant Shared Rooms</h2>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Upload audio, try built-in demo beats, and see every connected device live.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="w-full max-w-5xl mx-auto pt-4 border-t border-white/[0.06] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-        <span>SyncBeat · Open-source MIT License</span>
-        <span>
-          Inspired conceptually by{' '}
-          <a
-            href="https://beatsync.gg/"
-            target="_blank"
-            rel="noreferrer"
-            className="text-slate-400 hover:text-cyan-300 underline underline-offset-2 transition"
+          <p
+            className="bs-fade-in mt-5 text-center text-xs leading-relaxed text-neutral-500"
+            style={{ animationDelay: '0.4s' }}
           >
-            beatsync.gg
-          </a>
-          {' '}· Built from scratch
-        </span>
-      </footer>
+            Use native device speakers.
+          </p>
+
+          <div
+            className="bs-scale-x-in my-4 h-px w-full bg-neutral-800"
+            style={{ animationDelay: '0.5s' }}
+          />
+
+          <div className="bs-fade-in flex items-center gap-4" style={{ animationDelay: '0.6s' }}>
+            <a
+              href={SOCIAL_LINKS.discord}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 text-xs text-neutral-400 transition-colors hover:text-white"
+            >
+              <DiscordIcon size={17} />
+              <span>Join Community</span>
+            </a>
+            <div className="h-4 w-px bg-neutral-700" />
+            <a
+              href={SOCIAL_LINKS.github}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 text-xs text-neutral-400 transition-colors hover:text-white"
+            >
+              <GithubIcon size={16} />
+              <span>GitHub</span>
+            </a>
+          </div>
+        </div>
+
+        {discoverRooms.length > 0 ? (
+          <div className="bs-rise-in mb-32 mt-12 w-full max-w-[32rem]" style={{ animationDelay: '0.4s' }}>
+            <h3 className="mb-1.5 text-xs font-medium uppercase tracking-[0.1em] text-neutral-500">
+              Playing Now
+            </h3>
+            <div className="space-y-1">
+              {discoverRooms.map((room, index) => {
+                const title = room.playbackState.audioSource || 'No track playing';
+                return (
+                  <button
+                    key={room.roomId}
+                    type="button"
+                    onClick={() => handleJoinRoom(room.roomId)}
+                    className="bs-row-in group relative -mx-3 flex w-[calc(100%+1.5rem)] cursor-pointer items-center gap-3 rounded-md p-3 text-left transition-colors duration-200 hover:bg-white/[0.05] focus-visible:bg-white/[0.05] focus-visible:outline-none"
+                    style={{ animationDelay: `${0.5 + 0.04 * index}s` }}
+                  >
+                    <div className="relative size-10 flex-shrink-0">
+                      <div className="flex h-full w-full items-center justify-center overflow-hidden rounded">
+                        <div className="flex h-full w-full items-center justify-center bg-neutral-800">
+                          <Users2 className="h-5 w-5 text-neutral-600" />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-sm font-medium leading-tight text-white">{title}</p>
+                        {room.audioSources.length > 1 ? (
+                          <span className="flex-shrink-0 text-[11px] font-medium text-neutral-500">
+                            {room.audioSources.length} tracks
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <p className="truncate text-xs text-neutral-500">
+                          <span className="font-mono">{room.roomId}</span>
+                        </p>
+                        <div className="flex items-center gap-1 pl-2">
+                          <div className="flex -space-x-2.5">
+                            {room.clients.slice(0, 5).map((client) => (
+                              <span
+                                key={client.clientId}
+                                className="relative flex size-[18px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-neutral-800 ring-1 ring-black/60"
+                                title={client.username}
+                              >
+                                <Users2 className="h-2 w-2 text-neutral-500" />
+                              </span>
+                            ))}
+                          </div>
+                          {room.clients.length > 5 ? (
+                            <span className="text-[10px] font-medium text-neutral-500">
+                              +{room.clients.length - 5}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+
+                    <ChevronRight className="h-4 w-4 flex-shrink-0 text-neutral-600 transition-colors group-hover:text-neutral-400" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+      </div>
     </main>
   );
 }

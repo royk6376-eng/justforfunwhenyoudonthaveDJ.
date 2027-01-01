@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AudioReadyStatus,
+  ChatMessage,
   ClientMessage,
   DemoPreset,
   DeviceInfo,
@@ -40,6 +41,8 @@ export function useSyncRoom(roomCode: string) {
   const [username, setUsername] = useState<string>('Sync Listener');
   const [hostId, setHostId] = useState<string | null>(null);
   const [hostOnlyControl, setHostOnlyControl] = useState<boolean>(false);
+  const [shuffled, setShuffled] = useState<boolean>(false);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [devices, setDevices] = useState<DeviceInfo[]>([]);
   const [tracks, setTracks] = useState<Track[]>([]);
   const [playback, setPlayback] = useState<PlaybackState>({
@@ -355,6 +358,8 @@ export function useSyncRoom(roomCode: string) {
             setHostId(msg.room.hostId);
             hostIdRef.current = msg.room.hostId;
             setHostOnlyControl(msg.room.hostOnlyControl);
+            setShuffled(Boolean(msg.room.shuffled));
+            setChatMessages(msg.room.chat ?? []);
             setDevices(msg.room.devices);
             setTracks(msg.room.tracks);
             tracksRef.current = msg.room.tracks;
@@ -390,6 +395,19 @@ export function useSyncRoom(roomCode: string) {
 
           case 'SETTINGS_UPDATED': {
             setHostOnlyControl(msg.hostOnlyControl);
+            break;
+          }
+
+          case 'SHUFFLE_UPDATED': {
+            setShuffled(Boolean(msg.shuffled));
+            break;
+          }
+
+          case 'CHAT_MESSAGE': {
+            setChatMessages((prev) => {
+              if (prev.some((m) => m.id === msg.message.id)) return prev;
+              return [...prev.slice(-(99)), msg.message];
+            });
             break;
           }
 
@@ -606,6 +624,27 @@ export function useSyncRoom(roomCode: string) {
     sendMessage({ type: 'PREV_TRACK' });
   }, [isSocketOpen, notifyOffline, sendMessage]);
 
+  const sendChatMessage = useCallback(
+    (text: string) => {
+      const trimmed = text.trim();
+      if (!trimmed) return false;
+      if (!isSocketOpen()) {
+        notifyOffline();
+        return false;
+      }
+      return sendMessage({ type: 'CHAT_SEND', text: trimmed });
+    },
+    [isSocketOpen, notifyOffline, sendMessage]
+  );
+
+  const toggleShuffle = useCallback(() => {
+    if (!isSocketOpen()) {
+      notifyOffline();
+      return;
+    }
+    sendMessage({ type: 'SET_SHUFFLE', enabled: !shuffled });
+  }, [isSocketOpen, notifyOffline, sendMessage, shuffled]);
+
   const toggleHostOnly = useCallback(
     (enabled: boolean) => {
       if (!isSocketOpen()) {
@@ -700,6 +739,10 @@ export function useSyncRoom(roomCode: string) {
     return engineRef.current?.getAnalyser() ?? null;
   }, []);
 
+  const getOutputLatencyMs = useCallback(() => {
+    return engineRef.current?.getOutputLatencyMs() ?? 0;
+  }, []);
+
   const activeTrack = useMemo(
     () => tracks.find((t) => t.id === playback.trackId) ?? null,
     [tracks, playback.trackId]
@@ -717,6 +760,8 @@ export function useSyncRoom(roomCode: string) {
     username,
     isHost,
     hostOnlyControl,
+    shuffled,
+    chatMessages,
     canControl,
     devices,
     tracks,
@@ -744,6 +789,8 @@ export function useSyncRoom(roomCode: string) {
     nextTrack,
     prevTrack,
     toggleHostOnly,
+    toggleShuffle,
+    sendChatMessage,
     forceResyncClock,
     setVolume,
     toggleMute,
@@ -751,5 +798,6 @@ export function useSyncRoom(roomCode: string) {
     uploadAudioFile,
     getDisplayPositionSec,
     getAnalyser,
+    getOutputLatencyMs,
   };
 }

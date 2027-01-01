@@ -2,14 +2,17 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import type { WebSocket } from 'ws';
-import type {
-  AudioReadyStatus,
-  DemoPreset,
-  DeviceInfo,
-  DeviceType,
-  PlaybackState,
-  RoomSnapshot,
-  Track,
+import {
+  MAX_CHAT_HISTORY,
+  type AudioReadyStatus,
+  type ChatMessage,
+  type DemoPreset,
+  type DeviceInfo,
+  type DeviceType,
+  type DiscoverRoom,
+  type PlaybackState,
+  type RoomSnapshot,
+  type Track,
 } from '../shared/protocol';
 import { DEMO_TRACKS, getDemoTrackBuffer } from './demoAudio';
 
@@ -31,9 +34,11 @@ export interface Room {
   createdAt: number;
   hostId: string | null;
   hostOnlyControl: boolean;
+  shuffled: boolean;
   tracks: Track[];
   playback: PlaybackState;
   clients: Map<string, ConnectedClient>;
+  chat: ChatMessage[];
   emptySince: number | null;
 }
 
@@ -67,6 +72,7 @@ class RoomStore {
         createdAt: Date.now(),
         hostId: null,
         hostOnlyControl: false,
+        shuffled: false,
         tracks: [],
         playback: {
           status: 'idle',
@@ -77,6 +83,7 @@ class RoomStore {
           sequence: 0,
         },
         clients: new Map(),
+        chat: [],
         emptySince: Date.now(),
       };
       this.rooms.set(code, room);
@@ -264,11 +271,73 @@ class RoomStore {
       createdAt: room.createdAt,
       hostId: room.hostId,
       hostOnlyControl: room.hostOnlyControl,
+      shuffled: room.shuffled,
       tracks: room.tracks,
       playback: room.playback,
       devices: this.serializeDevices(room),
       serverTimeMs: Date.now(),
+      chat: room.chat.slice(-MAX_CHAT_HISTORY),
     };
+  }
+
+  addChatMessage(room: Room, client: Pick<ConnectedClient, 'id' | 'username' | 'color'>, text: string): ChatMessage {
+    const message: ChatMessage = {
+      id: crypto.randomUUID(),
+      clientId: client.id,
+      username: client.username,
+      color: client.color,
+      text,
+      sentAt: Date.now(),
+    };
+    room.chat.push(message);
+    if (room.chat.length > MAX_CHAT_HISTORY) {
+      room.chat.splice(0, room.chat.length - MAX_CHAT_HISTORY);
+    }
+    return message;
+  }
+
+  /** Number of devices currently connected across all rooms. */
+  getActiveUserCount(): number {
+    let count = 0;
+    for (const room of this.rooms.values()) {
+      count += room.clients.size;
+    }
+    return count;
+  }
+
+  /** Public "Playing Now" rooms: active listeners + a valid track currently playing. */
+  getDiscoverRooms(): DiscoverRoom[] {
+    const discover: Array<{ room: Room; entry: DiscoverRoom }> = [];
+    for (const room of this.rooms.values()) {
+      if (room.clients.size === 0) continue;
+      if (room.playback.status !== 'playing' || !room.playback.trackId) continue;
+      const track = room.tracks.find((t) => t.id === room.playback.trackId);
+      if (!track) continue;
+
+      const clients = Array.from(room.clients.values())
+        .map((c) => ({
+          clientId: c.id,
+          username: c.username,
+          color: c.color,
+          joinedAt: c.joinedAt,
+          isHost: c.id === room.hostId,
+        }))
+        .sort((a, b) => a.joinedAt - b.joinedAt);
+
+      discover.push({
+        room,
+        entry: {
+          roomId: room.code,
+          clients,
+          audioSources: room.tracks.map((t) => ({ id: t.id, title: t.title, durationSec: t.durationSec })),
+          playbackState: { type: room.playback.status, audioSource: track.title },
+        },
+      });
+    }
+    return discover
+      .sort((a, b) => b.entry.clients.length - a.entry.clients.length || b.room.createdAt - a.room.createdAt)
+      .slice(0, 50)
+      .map((item) => item.entry);
   }
 
   getActiveStats(): { roomCount: number; deviceCount: number } {

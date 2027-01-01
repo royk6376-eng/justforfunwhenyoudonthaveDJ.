@@ -75,7 +75,11 @@ export function handleApiRequest(
   const url = new URL(rawUrl, 'http://localhost');
   const pathname = url.pathname;
 
-  const isApiPath = pathname === '/health' || pathname.startsWith('/api/rooms/');
+  const isApiPath =
+    pathname === '/health' ||
+    pathname === '/api/active-rooms' ||
+    pathname === '/api/discover' ||
+    pathname.startsWith('/api/rooms/');
   if (!isApiPath) return false;
 
   setCorsHeaders(res, req);
@@ -100,6 +104,20 @@ export function handleApiRequest(
       wsClients: runtimeStats.wsConnections,
       timestamp: Date.now(),
     });
+    return true;
+  }
+
+  // GET /api/active-rooms — number of listeners currently connected (public home counter)
+  if (pathname === '/api/active-rooms' && req.method === 'GET') {
+    res.setHeader('Cache-Control', 'no-store');
+    sendJson(res, 200, roomStore.getActiveUserCount());
+    return true;
+  }
+
+  // GET /api/discover — public rooms that are currently playing music
+  if (pathname === '/api/discover' && req.method === 'GET') {
+    res.setHeader('Cache-Control', 'no-store');
+    sendJson(res, 200, roomStore.getDiscoverRooms());
     return true;
   }
 

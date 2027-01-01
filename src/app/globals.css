@@ -4,78 +4,211 @@
 
 :root {
   color-scheme: dark;
+  --bs-background: #0a0a0a;
+  --bs-foreground: #fafafa;
 }
 
 html,
 body {
-  background-color: #07090f;
-  color: #f1f5f9;
+  background-color: var(--bs-background);
+  color: var(--bs-foreground);
   min-height: 100%;
   overflow-x: hidden;
 }
 
 body {
-  background-image:
-    radial-gradient(ellipse 75% 50% at 15% 0%, rgba(6, 182, 212, 0.14), transparent 60%),
-    radial-gradient(ellipse 65% 45% at 85% 5%, rgba(99, 102, 241, 0.15), transparent 60%),
-    radial-gradient(ellipse 60% 45% at 50% 100%, rgba(139, 92, 246, 0.08), transparent 65%);
-  background-attachment: fixed;
+  -webkit-tap-highlight-color: transparent;
 }
 
-@layer components {
-  .glass-panel {
-    @apply bg-obsidian-800/70 backdrop-blur-xl border border-white/[0.08] shadow-2xl shadow-black/40;
-  }
+::selection {
+  background-color: #166534; /* primary-800 */
+  color: #ffffff;
+}
 
-  .glass-card {
-    @apply bg-obsidian-850/80 backdrop-blur-md border border-white/[0.07];
+@layer base {
+  * {
+    border-color: #262626; /* neutral-800 */
   }
 }
 
-/* Custom studio range sliders */
-input[type='range'].sb-slider {
-  -webkit-appearance: none;
-  appearance: none;
-  background: transparent;
-  cursor: pointer;
+/* Dynamic viewport height (mobile browser chrome aware) */
+.h-dvh {
+  height: 100vh; /* Fallback for older browsers */
+  height: 100dvh;
 }
 
-input[type='range'].sb-slider::-webkit-slider-runnable-track {
-  height: 5px;
-  border-radius: 9999px;
-  background: rgba(148, 163, 184, 0.22);
+/* Safe-area padding utilities */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
-input[type='range'].sb-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 14px;
-  width: 14px;
-  border-radius: 9999px;
-  background: linear-gradient(135deg, #22d3ee, #818cf8);
-  border: 2px solid #07090f;
-  margin-top: -4.5px;
-  box-shadow: 0 0 12px rgba(6, 182, 212, 0.55);
-  transition: transform 0.15s ease;
+.pb-safe-plus-4 {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);
 }
 
-input[type='range'].sb-slider:hover::-webkit-slider-thumb {
-  transform: scale(1.18);
+/* ---------- Beatsync entrance animations ---------- */
+@keyframes bs-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
-input[type='range'].sb-slider::-moz-range-track {
-  height: 5px;
-  border-radius: 9999px;
-  background: rgba(148, 163, 184, 0.22);
+@keyframes bs-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
-input[type='range'].sb-slider::-moz-range-thumb {
-  height: 14px;
-  width: 14px;
-  border-radius: 9999px;
-  background: linear-gradient(135deg, #22d3ee, #818cf8);
-  border: 2px solid #07090f;
-  box-shadow: 0 0 12px rgba(6, 182, 212, 0.55);
+@keyframes bs-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bs-slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bs-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(15px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bs-scale-x-in {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes bs-blur-in {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes bs-error-in {
+  from {
+    opacity: 0;
+    max-height: 0;
+  }
+  to {
+    opacity: 1;
+    max-height: 48px;
+  }
+}
+
+@keyframes bs-beat-edge {
+  0% {
+    opacity: 1;
+    transform: scale(0.3);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+.bs-fade-in {
+  animation: bs-fade-in 0.5s ease-out both;
+}
+
+.bs-card-in {
+  animation: bs-card-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bs-rise-in {
+  animation: bs-rise-in 0.4s ease-out both;
+}
+
+.bs-slide-down {
+  animation: bs-slide-down 0.4s ease-out both;
+}
+
+.bs-row-in {
+  animation: bs-row-in 0.6s cubic-bezier(0.25, 0.1, 0.25, 1) both;
+}
+
+.bs-scale-x-in {
+  animation: bs-scale-x-in 0.4s ease-out both;
+  transform-origin: center;
+}
+
+.bs-blur-in {
+  animation: bs-blur-in 0.2s ease-out both;
+}
+
+.bs-error-in {
+  overflow: hidden;
+  animation: bs-error-in 0.2s ease-out both;
+}
+
+.bs-create-btn {
+  transition: transform 0.3s ease, box-shadow 0.5s ease;
+}
+
+.bs-create-btn:hover:not(:disabled) {
+  transform: scale(1.015);
+}
+
+.bs-create-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.bs-beat-edge {
+  animation: bs-beat-edge 0.5s ease-out forwards;
+}
+
+/* Very narrow phones (320px-class): keep the 6 OTP slots inside the card */
+@media (max-width: 349px) {
+  .otp-row {
+    gap: 0.375rem;
+  }
+}
+
+/* Hide scrollbars while keeping scrollability (queue/chat polish) */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Subtle dark scrollbar */
@@ -89,10 +222,53 @@ input[type='range'].sb-slider::-moz-range-thumb {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.2);
+  background: rgba(163, 163, 163, 0.12);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.35);
+  background: rgba(163, 163, 163, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bs-fade-in,
+  .bs-card-in,
+  .bs-rise-in,
+  .bs-slide-down,
+  .bs-row-in,
+  .bs-scale-x-in,
+  .bs-blur-in,
+  .bs-error-in {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+  }
+
+  .bs-create-btn:hover:not(:disabled),
+  .bs-create-btn:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+@keyframes bs-dot-pulse {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.bs-dot-pulse {
+  animation: bs-dot-pulse 1.5s ease-in-out infinite;
+}
+
+/* Upstream-compatible "wrap-anywhere" for chat bubbles */
+.wrap-anywhere {
+  overflow-wrap: anywhere;
+}
+
+/* Pins bottom content inside flex columns that also use Tailwind space-y utilities. */
+.bs-mt-auto {
+  margin-top: auto !important;
 }

@@ -47,15 +47,46 @@ export interface PlaybackState {
   sequence: number;
 }
 
+export interface ChatMessage {
+  id: string;
+  clientId: string;
+  username: string;
+  color: string;
+  text: string;
+  sentAt: number;
+}
+
+export interface DiscoverRoomClient {
+  clientId: string;
+  username: string;
+  color: string;
+  joinedAt: number;
+  isHost: boolean;
+}
+
+export interface DiscoverRoom {
+  roomId: string;
+  clients: DiscoverRoomClient[];
+  audioSources: Array<{ id: string; title: string; durationSec: number }>;
+  playbackState: {
+    type: PlaybackStatus;
+    audioSource: string | null;
+  };
+}
+
 export interface RoomSnapshot {
   code: string;
   createdAt: number;
   hostId: string | null;
   hostOnlyControl: boolean;
+  /** When true, NEXT_TRACK jumps to a random track (optional for older servers). */
+  shuffled?: boolean;
   tracks: Track[];
   playback: PlaybackState;
   devices: DeviceInfo[];
   serverTimeMs: number;
+  /** Recent room chat history (optional for backwards compatibility with older servers). */
+  chat?: ChatMessage[];
 }
 
 export type ClientMessage =
@@ -83,6 +114,10 @@ export type ClientMessage =
     }
   | {
       type: 'SET_HOST_ONLY';
+      enabled: boolean;
+    }
+  | {
+      type: 'SET_SHUFFLE';
       enabled: boolean;
     }
   | {
@@ -121,6 +156,10 @@ export type ClientMessage =
       type: 'UPDATE_TRACK_DURATION';
       trackId: string;
       durationSec: number;
+    }
+  | {
+      type: 'CHAT_SEND';
+      text: string;
     };
 
 export type ServerMessage =
@@ -154,6 +193,10 @@ export type ServerMessage =
       hostOnlyControl: boolean;
     }
   | {
+      type: 'SHUFFLE_UPDATED';
+      shuffled: boolean;
+    }
+  | {
       type: 'TOAST';
       message: string;
       tone: 'info' | 'success' | 'warning' | 'error';
@@ -162,6 +205,10 @@ export type ServerMessage =
       type: 'ERROR';
       code: string;
       message: string;
+    }
+  | {
+      type: 'CHAT_MESSAGE';
+      message: ChatMessage;
     };
 
 export const ROOM_CODE_REGEX = /^[A-Z0-9]{4,10}$/;
@@ -173,4 +220,15 @@ export function sanitizeRoomCode(raw: string): string {
 export function sanitizeUsername(raw: string): string {
   const cleaned = raw.trim().replace(/\s+/g, ' ').slice(0, 28);
   return cleaned || 'Sync Listener';
+}
+
+export const MAX_CHAT_MESSAGE_LENGTH = 500;
+export const MAX_CHAT_HISTORY = 100;
+
+/** Normalizes chat text: strips control characters, trims, and caps length. */
+export function sanitizeChatText(raw: string): string {
+  if (typeof raw !== 'string') return '';
+  // Keep newlines/tabs, drop other C0 control characters
+  const cleaned = raw.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
+  return cleaned.slice(0, MAX_CHAT_MESSAGE_LENGTH);
 }
